@@ -445,7 +445,8 @@ final class BridgesCore {
     }
     static final String PAGE_NOTE = "(The answer came as a web page. Turn Canvas on to see pages.)";
     private static final Pattern ASKS_CODE = Pattern.compile(
-        "(?i)\\b(html|css|javascript|js|code|coding|script|python|java|kotlin|swift|svg|json|xml|sql|program|function|snippet|web ?page|website|koodi|ohjelma)\\b");
+        "(?i)\\b(html|css|javascript|js|code|coding|script|python|java|kotlin|swift|svg|json|xml|sql|program|function|snippet|web ?page|website|koodi|ohjelma"
+        + "|react|jsx|tsx|typescript|hook|vue|svelte|angular|bash|shell|regex|rust|golang|php|ruby|dockerfile|yaml)\\b");
     private static final Pattern PAGE = Pattern.compile(
         "(?is).*(```\\s*html|<!doctype|<html|<head[\\s>]|<body[\\s>]|<style[\\s>]|<script[\\s>]|<div[\\s>]|<svg[\\s>]).*");
 

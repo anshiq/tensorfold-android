@@ -33,6 +33,48 @@ final class SpeechText {
         return said.substring(0, end);
     }
 
+    private static final char KEPT = '\uE000';   // stands for a "<" inside code that stays, while tags are taken out
+    private static final java.util.regex.Pattern TOOL_CALL = java.util.regex.Pattern.compile(
+        "(?s)\\{\\s*\"name\"\\s*:\\s*\"[a-z_]+\"\\s*,\\s*\"(?:arguments|parameters)\".*");
+
+    /**
+     * What the chat shows of an answer to a request that did not ask for code: web pages, tags and tool calls are
+     * left out, any other code stays ("write a debounce hook in react" lost its code, 23 Dec 2026). Only ever grows
+     * as the answer grows, like withoutCode.
+     */
+    static String withoutPages(String text) {
+        if (text == null) return "";
+        StringBuilder out = new StringBuilder();
+        int i = 0, n = text.length();
+        while (i < n) {
+            int tick = text.indexOf('`', i);
+            if (tick < 0) { out.append(text, i, n); break; }
+            out.append(text, i, tick);
+            if (!text.startsWith("```", tick)) {
+                int close = text.indexOf('`', tick + 1), line = text.indexOf('\n', tick);
+                if (line >= 0 && (close < 0 || close > line)) { out.append('`'); i = tick + 1; continue; }
+                if (close < 0 || close == tick + 1 && close + 1 >= n) break;     // may still become code
+                out.append(text.substring(tick, close + 1).replace('<', KEPT));
+                i = close + 1;
+                continue;
+            }
+            int close = text.indexOf("```", tick + 3), line = text.indexOf('\n', tick);
+            boolean open = close < 0;
+            if (open && line < 0) break;                                         // the language is still coming
+            int end = open ? n : close + 3;
+            boolean labelled = line >= 0 && line < end;
+            String lang = labelled ? text.substring(tick + 3, line).trim().toLowerCase(java.util.Locale.ROOT) : "";
+            String body = text.substring(labelled ? line + 1 : tick + 3, open ? n : close).trim();
+            boolean page = lang.matches("x?html?|svg") || lang.isEmpty() && body.startsWith("<");
+            boolean data = lang.isEmpty() || lang.equals("json");
+            if (open && (page || data && (body.isEmpty() || body.startsWith("{")))) break;
+            if (!page && !(data && TOOL_CALL.matcher(body).matches()))
+                out.append(text.substring(tick, end).replace('<', KEPT));
+            i = end;
+        }
+        return withoutMarkup(out.toString()).replace(KEPT, '<');
+    }
+
     // HTML tag names, so "x<y" or "<3" in ordinary words stay words.
     private static final java.util.Set<String> TAGS = new java.util.HashSet<>(java.util.Arrays.asList(
         "html", "head", "body", "div", "span", "p", "a", "br", "hr", "img", "ul", "ol", "li", "table", "thead",

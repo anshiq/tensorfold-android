@@ -4002,9 +4002,9 @@ public final class ChatActivity extends Activity implements FaceStage {
                         reply.body.setText(shown);
                     } else if (shown.isEmpty()) reply.body.setText(tools ? "…" : "");
                     else if (wordsTurn(tools)) {
-                        // A chat answer is words: markup and code the user did not ask for are never on screen, also
-                        // while the reply comes in (Fold8, 21 Dec 2026: Gmail, calendar and Slack showed HTML).
-                        String words = SpeechText.withoutCode(shown);
+                        // Pages and markup the user did not ask for are never on screen, also while the reply comes
+                        // in (Fold8, 21 Dec 2026: Gmail, calendar and Slack showed HTML). Other code stays.
+                        String words = SpeechText.withoutPages(shown);
                         if (words.trim().isEmpty()) reply.body.setText("…");
                         else paceText(reply, words);
                     } else paceText(reply, shown);
@@ -4257,8 +4257,11 @@ public final class ChatActivity extends Activity implements FaceStage {
                             reply.body.setText(styled(display));
                             sketchWhat = null;
                         } else if (!followUp && wordsTurn(tools) && SpeechText.hasCode(display)) {
-                            String words = BridgesCore.plainReply(SpeechText.withoutCode(display)).trim();
-                            android.util.Log.i("TensorFold", "reply had markup in a chat answer: shown as words (" + BridgesCore.markupShape(display) + ")");
+                            String words = SpeechText.withoutPages(display);
+                            if (!words.contains("```")) words = BridgesCore.plainReply(words);
+                            words = words.trim();
+                            if (!words.equals(display.trim()))
+                                android.util.Log.i("TensorFold", "reply had markup in a chat answer: shown as words (" + BridgesCore.markupShape(display) + ")");
                             display = words.isEmpty() ? BridgesCore.PAGE_NOTE : words;
                             settleText();
                             reply.body.setText(styled(display));
@@ -6026,6 +6029,7 @@ public final class ChatActivity extends Activity implements FaceStage {
     @Override
     public void onResume() {
         super.onResume();
+        ServerMode.resume(this);
         setGoogleBadges();   // a connection made in the browser while Settings was open
         if (canvasWebView != null) canvasWebView.onResume();
         ChannelUpdates.onResume(this);

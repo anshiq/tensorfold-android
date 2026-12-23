@@ -79,6 +79,16 @@ final class ServerMode {
         else c.startService(i);
     }
 
+    /** Starts the server again when it is on but not running: an app update or a force stop ends it for good. */
+    static void resume(Context c) {
+        if (!on(c) || ServerModeService.serving) return;
+        try {
+            setOn(c, true);
+        } catch (RuntimeException e) {
+            android.util.Log.w("TFConnect", "Server mode did not start again: " + e.getMessage());
+        }
+    }
+
     /** The key other devices send as Authorization: Bearer <key>; made when first asked for. */
     static synchronized String key(Context c) {
         String k = prefs(c).getString("key", null);

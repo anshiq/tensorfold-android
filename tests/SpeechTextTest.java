@@ -77,6 +77,32 @@ public final class SpeechTextTest {
         for (int k = 0; k <= mixed.length() + 11; k++)
             growsMixed &= wholeMixed.startsWith(SpeechText.withoutCode((mixed + "v>end</div>").substring(0, k)));
         check(growsMixed);
-        System.out.println("SpeechText: 34 checks passed (stream boundaries, no repeat, final flush, revision, Unicode, long TTS input, code and pages left out)");
+        pages();
+        System.out.println("SpeechText: all checks passed (stream boundaries, no repeat, final flush, revision, Unicode, long TTS input, code and pages left out, code shown in the chat)");
+    }
+
+    /** What the chat shows when no code was asked for: pages go, other code stays, and it only grows. */
+    private static void pages() {
+        String hook = "```js\nimport { useState } from 'react';\nif (a < b) f(`x${1}`);\n```\n\n**Usage:**\n```js\nuseDebounce(q, 500);\n```\n\n"
+                + "It waits until `delay` ms have passed.";
+        String jsx = "Use this:\n```jsx\nreturn <div className=\"x\">{q}</div>;\n```\nIt renders a `<div>`.";
+        String page = "Added.\n```html\n<div>x</div>\n```\nDone.";
+        String bare = "Added.\n```\n<html><body>x</body></html>\n```\nDone.";
+        String raw = "Added.\n<!DOCTYPE html><html><script>let a = `<b>${x}</b>`;</script></html>\nSave <b>it</b>.";
+        String call = "```json\n{\"name\": \"set_timer\", \"arguments\": {\"minutes\": 3}}\n```";
+        String json = "Config:\n```json\n{\"name\": \"demo\", \"version\": 1}\n```\nok";
+        String plain = "3 < 5, one ` tick\nand ```x=1``` here";
+        String python = "```\nprint(1 < 2)\n```";
+        for (String same : new String[]{hook, jsx, json, plain, python}) check(SpeechText.withoutPages(same).equals(same));
+        check(SpeechText.withoutPages(page).equals("Added.\n\nDone."));
+        check(SpeechText.withoutPages(bare).equals("Added.\n\nDone."));
+        check(SpeechText.withoutPages(raw).equals("Added.\n\nSave it."));
+        check(SpeechText.withoutPages(call).isEmpty());
+        check(SpeechText.withoutPages(null).isEmpty());
+        check(SpeechText.withoutPages("```js\nlet a").equals("```js\nlet a"));
+        for (String s : new String[]{hook, jsx, page, bare, raw, call, json, plain, python}) {
+            String whole = SpeechText.withoutPages(s);
+            for (int k = 0; k <= s.length(); k++) check(whole.startsWith(SpeechText.withoutPages(s.substring(0, k))));
+        }
     }
 }

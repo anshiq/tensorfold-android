@@ -24,6 +24,9 @@ public final class ServerModeService extends Service {
     private static final String TAG = "TFConnect", CHANNEL = "server_mode";
     private static final int NOTIFICATION = 8765;
 
+    /** True while the listener is meant to be up in this process. */
+    static volatile boolean serving;
+
     private ConnectServer server;
     private boolean foreground;
     private PowerManager.WakeLock wake;
@@ -78,11 +81,13 @@ public final class ServerModeService extends Service {
         }
         ServerMode.key(this);
         listen(true);
+        serving = server.running();
         holdLocks(charging());
         notifyStatus();
     }
 
     private void stopServing() {
+        serving = false;
         if (foreground) {
             try { unregisterReceiver(power); } catch (Exception ignored) { }
             stopForeground(true);

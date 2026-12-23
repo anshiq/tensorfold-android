@@ -85,6 +85,8 @@ public final class BridgesCoreTest {
         String pg = "<!DOCTYPE html><html><head><title>T</title><style>b{}</style></head><body><h1>Flight LF718</h1><p>Tuesday 14:30</p></body></html>";
         check(BridgesCore.chatReply(pg, "add my flight to calendar", false).equals("Flight LF718\nTuesday 14:30"), "page shown as words");
         check(BridgesCore.chatReply(pg, "write me an html page", false).equals(pg), "asked for html: page kept");
+        check(BridgesCore.asksForCode("write a debounce hook in react"), "a react hook is code");
+        check(!BridgesCore.asksForCode("add my flight to calendar"), "a flight is not code");
         check(BridgesCore.chatReply(pg, "add my flight", true).equals(pg), "canvas on: page kept");
         check(BridgesCore.chatReply("Your flight is Tuesday.", "when is my flight", false).equals("Your flight is Tuesday."), "words unchanged");
         check(BridgesCore.chatReply("Use a < b here.", "compare", false).equals("Use a < b here."), "lone < unchanged");
