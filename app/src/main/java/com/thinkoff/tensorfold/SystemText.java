@@ -21,4 +21,17 @@ final class SystemText {
         }
         return saved;
     }
+
+    static final String OFFLINE = " No internet and no cloud are used.";
+    static final String CAN_SEARCH = " You run on the phone, not in a cloud, and your web_search tool reaches the internet: "
+            + "for news or anything current, call it first.";
+
+    /**
+     * The same instruction for a chat whose tools include web_search. The default says there is no internet, and
+     * LFM3-1.7B took it at its word: asked for the latest news it said it had no access and never searched (S24 Ultra,
+     * 23 Dec 2026). Only the default's own words change; Settings keep and show the text as it was.
+     */
+    static String withSearch(String text) {
+        return text.replace(" running fully offline on ", " running on ").replace(OFFLINE, CAN_SEARCH);
+    }
 }

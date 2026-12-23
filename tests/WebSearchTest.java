@@ -18,12 +18,22 @@ public final class WebSearchTest {
     }
 
     public static void main(String[] args) throws Exception {
-        JSONObject body = new JSONObject(WebSearch.body("  oil price today \n"));
+        JSONObject body = new JSONObject(WebSearch.body("  oil price today \n", false));
         check(body.getString("query").equals("oil price today"), "query " + body);
-        check(body.length() == 4 && body.getInt("max_results") == 3 && !body.getBoolean("include_answer") && body.getString("search_depth").equals("fast"), "body " + body);
+        check(body.length() == 6 && body.getInt("chunks_per_source") == 1 && body.getBoolean("include_published_date") && body.getInt("max_results") == 3 && !body.getBoolean("include_answer") && body.getString("search_depth").equals("fast"), "body " + body);
         StringBuilder longQ = new StringBuilder();
         for (int i = 0; i < 400; i++) longQ.append('a');
-        check(new JSONObject(WebSearch.body(longQ.toString())).getString("query").length() == WebSearch.LONGEST_QUERY, "long query cut");
+        check(new JSONObject(WebSearch.body(longQ.toString(), false)).getString("query").length() == WebSearch.LONGEST_QUERY, "long query cut");
+
+        JSONObject news = new JSONObject(WebSearch.body("ISRO news", true));
+        check(news.getString("search_depth").equals("basic") && news.getString("topic").equals("news") && news.getString("time_range").equals("week") && news.getBoolean("filter_by_published_date"), "news " + news);
+        WebSearch.Answer dated = WebSearch.read(200, "{\"results\":[{\"title\":\"A\",\"url\":\"https://a.org\",\"content\":\"Aa.\",\"published_date\":\"Tue, 11 Mar 2025 17:00:00 GMT\"},"
+                + "{\"title\":\"B\",\"url\":\"https://b.org\",\"content\":\"Bb.\",\"published_date\":null}]}");
+        String told = WebSearch.forModel("n", dated, "2026-12-23");
+        check(told.contains("[1] A (https://a.org, published 2025-03-11): Aa.") && told.contains("[2] B (https://b.org, date unknown): Bb.")
+                && told.contains("Today is 2026-12-23."), "dates " + told);
+        check(!WebSearch.forModel("n", dated).contains("Today is") && !WebSearch.forModel("n", dated).contains("unknown"), "no news, no date line");
+        check(WebSearch.day("2026-12-14T10:00:00Z").equals("2026-12-14") && WebSearch.day("soon").isEmpty(), "day");
 
         String json = "{\"answer\":\"Brent is about $71.\",\"results\":["
                 + "{\"title\":\"Oil\",\"url\":\"https://www.example.com/oil\",\"content\":\"Brent crude traded at $71.\"},"

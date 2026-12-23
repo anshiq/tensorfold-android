@@ -44,7 +44,7 @@ final class WebSearch {
     /** The service refuses longer queries; a spoken question is far shorter. */
     static final int LONGEST_QUERY = 300;
     /** Characters of each page extract given to the model: every sentence is prefill time before the reply. */
-    static final int EXTRACT_CHARS = 600;
+    static final int EXTRACT_CHARS = 450;
 
     /** Kept in its own private file; the app has backups off, so the key stays on this phone. */
     private static final String FILE = "web_search";
@@ -138,11 +138,19 @@ final class WebSearch {
         return q.length() > LONGEST_QUERY ? q.substring(0, LONGEST_QUERY) : q;
     }
 
-    static String body(String query) throws JSONException {
+    /**
+     * Tavily's question. Every page comes with its date where the service knows it: Nanbeige4.3-3B gave a rocket test of
+     * years before as today's news, since nothing in the results said how old they were (S24 Ultra, 23 Dec 2026). News
+     * keeps to pages dated within the last week. One passage a page: the reading of the results is most of the wait.
+     */
+    static String body(String query, boolean news) throws JSONException {
         // Three results, without the service's own written answer (the model on the phone writes it), at the "fast"
         // depth: both save waiting, at the same price.
-        return new JSONObject().put("query", query(query)).put("search_depth", "fast")
-                .put("max_results", 3).put("include_answer", false).toString();
+        JSONObject o = new JSONObject().put("query", query(query)).put("search_depth", "fast").put("max_results", 3)
+                .put("include_answer", false).put("chunks_per_source", 1).put("include_published_date", true);
+        // At the "fast" depth the news search gave a TV schedule and football for "latest ISRO news today" (23 Dec 2026).
+        if (news) o.put("search_depth", "basic").put("topic", "news").put("time_range", "week").put("filter_by_published_date", true);
+        return o.toString();
     }
 
     /**
@@ -213,7 +221,8 @@ final class WebSearch {
                     if (r == null) continue;
                     String text = r.optString("content", "");
                     if (text.trim().isEmpty()) continue;
-                    pages.add(new Page(r.optString("title", ""), r.optString("url", ""), text));
+                    pages.add(new Page(r.optString("title", ""), r.optString("url", ""), text,
+                            r.isNull("published_date") ? "" : day(r.optString("published_date", ""))));
                 }
             }
             String summary = json.isNull("answer") ? "" : json.optString("answer", "");
@@ -223,8 +232,26 @@ final class WebSearch {
         }
     }
 
+    /** Tavily's "Tue, 11 Mar 2025 17:00:00 GMT" as 2025-03-11; "" for a date that cannot be read. */
+    static String day(String date) {
+        if (date.matches("\\d{4}-\\d{2}-\\d{2}.*")) return date.substring(0, 10);
+        try {
+            java.text.SimpleDateFormat in = new java.text.SimpleDateFormat("EEE, d MMM yyyy HH:mm:ss zzz", java.util.Locale.US);
+            java.text.SimpleDateFormat out = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+            out.setTimeZone(java.util.TimeZone.getTimeZone("GMT"));
+            return out.format(in.parse(date));
+        } catch (java.text.ParseException e) {
+            return "";
+        }
+    }
+
     /** The tool message the model reads: the service's answer, then each page with its address. */
     static String forModel(String query, Answer a) {
+        return forModel(query, a, null);
+    }
+
+    /** `today` (YYYY-MM-DD) for a news search, so that the model can tell new from old; null for any other. */
+    static String forModel(String query, Answer a, String today) {
         if (a.summary.isEmpty() && a.pages.isEmpty())
             return "The web search for \"" + query + "\" found nothing. Tell the user, and answer from what you know if you can.";
         StringBuilder out = new StringBuilder("Web search results for \"" + query + "\" (from the internet, may be incomplete):\n");
@@ -233,9 +260,10 @@ final class WebSearch {
             Page p = a.pages.get(i);
             String text = p.text.length() > EXTRACT_CHARS ? p.text.substring(0, EXTRACT_CHARS) + "..." : p.text;
             out.append('[').append(i + 1).append("] ").append(p.title).append(" (").append(p.url)
-                    .append(p.date.isEmpty() ? "" : ", published " + p.date).append("): ")
+                    .append(!p.date.isEmpty() ? ", published " + p.date : today != null ? ", date unknown" : "").append("): ")
                     .append(text).append('\n');
         }
+        if (today != null) out.append("Today is ").append(today).append(". Say the date of each item, and call nothing older or of unknown date today's news.\n");
         return out.append("Answer the user's question from these results and name the sources you used.").toString();
     }
 
@@ -266,7 +294,7 @@ final class WebSearch {
             long began = System.nanoTime();
             Answer a = search(key, q);
             String took = String.format(java.util.Locale.US, " (%s, %.1f s)", service(key), (System.nanoTime() - began) / 1e9);
-            return new AgentTools.Result(forModel(q, a), "🌐 " + shown(q, a) + took, true);
+            return new AgentTools.Result(forModel(q, a, fresh(q) ? today() : null), "🌐 " + shown(q, a) + took, true);
         } catch (Failure f) {
             return new AgentTools.Result("Not done: " + f.getMessage() + ". Tell the user.", "🌐 Web search failed: " + f.getMessage(), true);
         } catch (Exception e) {
@@ -274,12 +302,19 @@ final class WebSearch {
         }
     }
 
+    private static String today() {
+        return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
+    }
+
     private static Answer search(String key, String q) throws Failure, JSONException {
+        boolean news = fresh(q);
         if (service(key).equals(TAVILY)) {
-            String[] r = post(key, body(q));
+            String[] r = post(key, body(q, news));
+            Answer a = read(Integer.parseInt(r[0]), r[1]);
+            if (!news || !a.pages.isEmpty()) return a;
+            r = post(key, body(q, false));
             return read(Integer.parseInt(r[0]), r[1]);
         }
-        boolean news = fresh(q);
         String[] r = post(key, braveBody(q, news));
         Answer a = readBrave(Integer.parseInt(r[0]), r[1]);
         // No news from the last week: any day beats no answer.

@@ -105,7 +105,7 @@ public final class ChatActivity extends Activity implements FaceStage {
         }
         String dev = (name == null || name.trim().isEmpty()) ? "this phone" : ("this phone (" + name.trim() + ")");
         return "You are " + model + " running fully offline on " + dev
-                + " on its own GPU with the TensorFold engine. No internet and no cloud are used. Keep replies to one or two short sentences.";
+                + " on its own GPU with the TensorFold engine." + SystemText.OFFLINE + " Keep replies to one or two short sentences.";
     }
 
     private SpeechLoop voice;
@@ -3674,6 +3674,7 @@ public final class ChatActivity extends Activity implements FaceStage {
                 String own = htmlCanvas ? "" : ModelList.instructions(this, ModelSpec.current(this));
                 if (!own.isEmpty()) system = system.isEmpty() ? own : system + " " + own;
                 if (tools) {
+                    if (WebSearch.key(this) != null) system = SystemText.withSearch(system);
                     system = (system.isEmpty() ? "" : system + "\n") + AgentTools.systemBlock(new java.util.Date(),
                             WebSearch.key(this) != null, phoneAndExtraToolLines(),
                             GmailTools.usable(this), CalendarTools.usable(this), DriveTools.usable(this), OutlookTools.usable(this),
@@ -3797,6 +3798,7 @@ public final class ChatActivity extends Activity implements FaceStage {
     /** The system message of a chat without Canvas, with the tools: what a service turn sends in a Canvas chat. */
     private String toolsSystem() {
         String system = systemInstruction().trim();
+        if (WebSearch.key(this) != null) system = SystemText.withSearch(system);
         String personal = PersonalStartSheet.systemLine(this);
         if (personal != null) system = system.isEmpty() ? personal : system + " " + personal;
         String own = ModelList.instructions(this, ModelSpec.current(this));
