@@ -7,6 +7,8 @@ trap 'rm -rf "$voice_test_dir"' EXIT HUP INT TERM
   app/src/main/java/com/thinkoff/tensorfold/ConnectionEpoch.java tests/ConnectionEpochTest.java \
   app/src/main/java/com/thinkoff/tensorfold/DownloadPolicy.java tests/DownloadPolicyTest.java \
   app/src/main/java/com/thinkoff/tensorfold/ConnectHttp.java tests/ConnectHttpTest.java \
+  app/src/main/java/com/thinkoff/tensorfold/TermuxCore.java tests/TermuxCoreTest.java \
+  app/src/main/java/com/thinkoff/tensorfold/WebPageCore.java tests/WebPageCoreTest.java \
   app/src/main/java/com/thinkoff/tensorfold/SpeechText.java tests/SpeechTextTest.java \
   app/src/main/java/com/thinkoff/tensorfold/Musing.java tests/MusingTest.java \
   app/src/main/java/com/thinkoff/tensorfold/RichText.java tests/RichTextTest.java \
@@ -31,6 +33,8 @@ trap 'rm -rf "$voice_test_dir"' EXIT HUP INT TERM
 "${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "$voice_test_dir" com.thinkoff.tensorfold.SketchTest
 "${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "$voice_test_dir" com.thinkoff.tensorfold.DownloadPolicyTest
 "${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "$voice_test_dir" com.thinkoff.tensorfold.ConnectHttpTest
+"${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "$voice_test_dir" com.thinkoff.tensorfold.TermuxCoreTest
+"${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "$voice_test_dir" com.thinkoff.tensorfold.WebPageCoreTest
 sh scripts/test-slack.sh
 
 "${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "$voice_test_dir" com.thinkoff.tensorfold.ConnectionEpochTest

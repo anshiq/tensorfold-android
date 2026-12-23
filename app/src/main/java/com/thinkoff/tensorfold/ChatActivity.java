@@ -117,6 +117,7 @@ public final class ChatActivity extends Activity implements FaceStage {
     private LinearLayout updateBar;
     private TextView updateText, updateAction, updateNotNow;
     private static final int NOTIFICATION_REQUEST = 7341;
+    private static final int TERMUX_REQUEST = 7342;
     private volatile boolean stoppedByUser;
     private boolean canvasMode = false;
     private boolean modelLoadedOnce = false;
@@ -683,7 +684,7 @@ public final class ChatActivity extends Activity implements FaceStage {
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private volatile boolean busy = false;
     private boolean scrollPending = false;
-    private int epoch = 0;
+    private volatile int epoch = 0;
     private long genStartNano = 0;
     private long firstTokenNano = 0;
     private JSONArray history = new JSONArray();
@@ -3674,7 +3675,7 @@ public final class ChatActivity extends Activity implements FaceStage {
                 if (!own.isEmpty()) system = system.isEmpty() ? own : system + " " + own;
                 if (tools) {
                     system = (system.isEmpty() ? "" : system + "\n") + AgentTools.systemBlock(new java.util.Date(),
-                            WebSearch.key(this) != null, PhoneControl.ready(this) && ModelSpec.current(this).worksPhone() ? PhoneControl.toolLines() : "",
+                            WebSearch.key(this) != null, phoneAndExtraToolLines(),
                             GmailTools.usable(this), CalendarTools.usable(this), DriveTools.usable(this), OutlookTools.usable(this),
                             roomSlug == null && SlackConnection.usable(this));
                 }
@@ -3801,7 +3802,7 @@ public final class ChatActivity extends Activity implements FaceStage {
         String own = ModelList.instructions(this, ModelSpec.current(this));
         if (!own.isEmpty()) system = system.isEmpty() ? own : system + " " + own;
         return (system.isEmpty() ? "" : system + "\n") + AgentTools.systemBlock(new java.util.Date(),
-                WebSearch.key(this) != null, PhoneControl.ready(this) && ModelSpec.current(this).worksPhone() ? PhoneControl.toolLines() : "",
+                WebSearch.key(this) != null, phoneAndExtraToolLines(),
                 GmailTools.usable(this), CalendarTools.usable(this), DriveTools.usable(this), OutlookTools.usable(this),
                 roomSlug == null && SlackConnection.usable(this));
     }
@@ -4101,6 +4102,12 @@ public final class ChatActivity extends Activity implements FaceStage {
                                         lines.append(lines.length() > 0 ? "\n" : "").append(r.shown);
                                         continue;
                                     }
+                                    // A command in Termux (after the user's Run) or a web page: on that thread too.
+                                    if (c.name.equals(TermuxCore.TOOL) && roomSlug == null && TermuxCommands.usable(this) && depth < TermuxCore.MAX_PER_QUESTION
+                                            || c.name.equals(WebPageCore.TOOL) && WebPage.enabled(this) && depth < 3) {
+                                        webCalls.add(c);
+                                        continue;
+                                    }
                                     // Web search goes over the network: it runs on its own thread, below.
                                     if (((c.name.equals("web_search") || c.name.equals("market_quote")) && webKey != null
                                             || c.name.equals("where_am_i") || GmailCore.handles(c.name) && GmailTools.usable(this)
@@ -4319,6 +4326,10 @@ public final class ChatActivity extends Activity implements FaceStage {
                     if (!webCalls.isEmpty() && epoch == turn) {
                         // busy stays on while the search runs; the answer to it is the next turn.
                         boolean slack = webCalls.stream().anyMatch(c -> SlackCore.handles(c.name));
+                        boolean asks = webCalls.stream().anyMatch(c -> c.name.equals(TermuxCore.TOOL) || c.name.equals(WebPageCore.TOOL));
+                        final String rawReply = answer.toString();
+                        final java.util.List<String> written = asks ? writtenByOthers() : java.util.Collections.emptyList();
+                        final java.util.function.BooleanSupplier over = () -> stoppedByUser || destroyed || epoch != turn;
                         boolean gmailOnly = true, mailOnly = true, calendarOnly = true, driveOnly = true;
                         for (AgentTools.Call c : webCalls) {
                             gmailOnly &= GmailCore.handles(c.name);
@@ -4327,11 +4338,13 @@ public final class ChatActivity extends Activity implements FaceStage {
                             driveOnly &= DriveCore.handles(c.name);
                         }
                         setStatus(slack ? "Reading Slack…" : gmailOnly ? "Reading Gmail…" : mailOnly ? "Reading mail & calendar…"
-                                : calendarOnly ? "Reading Google Calendar…" : driveOnly ? "Reading Google Drive…" : "Searching the web…", MAGENTA, true);
+                                : calendarOnly ? "Reading Google Calendar…" : driveOnly ? "Reading Google Drive…" : asks ? "Using a tool…" : "Searching the web…", MAGENTA, true);
                         new Thread(() -> {
                             java.util.List<AgentTools.Result> found = new java.util.ArrayList<>();
                             for (AgentTools.Call c : webCalls)
-                                found.add(SlackCore.handles(c.name) ? SlackConnection.run(this,c)
+                                found.add(c.name.equals(TermuxCore.TOOL) ? runInTermux(rawReply, over)
+                                        : c.name.equals(WebPageCore.TOOL) ? readPage(c, written, over)
+                                        : SlackCore.handles(c.name) ? SlackConnection.run(this,c)
                                         : GmailCore.handles(c.name) ? GmailTools.run(this, c)
                                         : CalendarCore.handles(c.name) ? CalendarTools.run(this, c)
                                         : DriveCore.handles(c.name) ? DriveTools.run(this, c)
@@ -4370,6 +4383,12 @@ public final class ChatActivity extends Activity implements FaceStage {
                                         last.put("text", reply.body.getText().toString());
                                     } catch (JSONException ignored) {
                                     }
+                                }
+                                // Stop, or a No on the card, ends the turn: the model does not go on by itself.
+                                if (asks && epoch == turn && (stoppedByUser || found.stream().anyMatch(r -> !r.answer))) {
+                                    finishPhoneTurn(reply, turn);
+                                    setStatus("Ready", DOT_READY, false);
+                                    return;
                                 }
                                 busy = false;
                                 if (epoch == turn) {
@@ -4490,6 +4509,110 @@ public final class ChatActivity extends Activity implements FaceStage {
                 finishPhoneTurn(reply, turn);
             });
         }, "phone-control").start();
+    }
+
+    /** The tool lines after the app's own: phone control, then Termux commands and web pages while they are on. */
+    private String phoneAndExtraToolLines() {
+        return (PhoneControl.ready(this) && ModelSpec.current(this).worksPhone() ? PhoneControl.toolLines() : "")
+                + (WebPage.enabled(this) ? WebPageCore.TOOL_LINE : "")
+                + (roomSlug == null && TermuxCommands.usable(this) ? TermuxCore.TOOL_LINE : "");
+    }
+
+    /** What the user wrote and what tools gave back in this chat: an address in it is not one the model made up. */
+    private java.util.List<String> writtenByOthers() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (int i = 0; i < history.length(); i++) {
+            JSONObject m = history.optJSONObject(i);
+            if (m != null && ("user".equals(m.optString("role")) || "tool".equals(m.optString("role")))) out.add(m.optString("content"));
+        }
+        return out;
+    }
+
+    /** run_command: the whole command on a card first, unless the user chose Always allow. The chat shows every command. */
+    private AgentTools.Result runInTermux(String rawReply, java.util.function.BooleanSupplier over) {
+        String command = TermuxCore.command(rawReply);
+        if (command == null) return new AgentTools.Result("Not run: the call was not complete. Write one run_command call with the whole "
+                + "command inside <parameter=command> and </parameter>.", "⚠️ Not run: the command was not complete", true);
+        String no = TermuxCore.refusal(command);
+        if (no != null) return AgentTools.Result.refused(no);
+        if (!TermuxCommands.always(this) && !askFirst("Run this in Termux?", command, "Run", over)) return AgentTools.Result.refused("you did not allow the command");
+        onUi(() -> setStatus("Running in Termux…", MAGENTA, true));
+        return TermuxCommands.run(getApplicationContext(), command, over);
+    }
+
+    /** read_page: an address nobody but the model wrote is asked about first, since it could carry words from this chat. */
+    private AgentTools.Result readPage(AgentTools.Call c, java.util.List<String> written, java.util.function.BooleanSupplier over) {
+        java.net.URI u = WebPage.address(c);
+        if (u == null) return WebPage.failed("that is not a public web address");
+        if (!TermuxCommands.always(this) && !WebPageCore.mentioned(u, written) && !askFirst("Open this web page?", u.toString(), "Open", over))
+            return AgentTools.Result.refused("you did not allow the page");
+        onUi(() -> setStatus("Reading " + u.getHost() + "…", MAGENTA, true));
+        return WebPage.run(getApplicationContext(), u);
+    }
+
+    /** The card that waits for the user's yes. */
+    private AlertDialog askCard;
+
+    /** Shows {@code text} exactly as it is and waits. True only after a tap on {@code yes} or Always allow. Not on the main thread. */
+    private boolean askFirst(String title, String text, String yes, java.util.function.BooleanSupplier over) {
+        java.util.concurrent.CompletableFuture<Boolean> answer = new java.util.concurrent.CompletableFuture<>();
+        onUi(() -> {
+            if (over.getAsBoolean()) {
+                answer.complete(false);
+                return;
+            }
+            setStatus("Waiting for your OK…", MAGENTA, true);
+            TextView body = new TextView(this);
+            body.setText(text);
+            body.setTypeface(Typeface.MONOSPACE);
+            body.setTextColor(Color.WHITE);
+            body.setTextSize(14f);
+            body.setPadding(dp(24), dp(12), dp(24), dp(12));
+            ScrollView scroll = new ScrollView(this);
+            scroll.addView(body);
+            askCard = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle(title).setView(scroll)
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton(yes, (d, w) -> answer.complete(true))
+                    .setNeutralButton("Always allow", (d, w) -> {
+                        TermuxCommands.setAlways(this, true);
+                        Toast.makeText(this, "Commands and web pages now run without asking. Settings can turn this off.", Toast.LENGTH_LONG).show();
+                        answer.complete(true);
+                    })
+                    .setOnDismissListener(d -> answer.complete(false))
+                    .create();
+            askCard.setCanceledOnTouchOutside(false);
+            askCard.show();
+            // Not by a tap meant for something else: not under another app's window, and not in the first moment.
+            for (int which : new int[]{AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEUTRAL}) {
+                android.widget.Button ok = askCard.getButton(which);
+                ok.setFilterTouchesWhenObscured(true);
+                ok.setEnabled(false);
+                uiHandler.postDelayed(() -> ok.setEnabled(true), 700);
+            }
+        });
+        try {
+            return answer.get(5, java.util.concurrent.TimeUnit.MINUTES);
+        } catch (Exception e) {
+            onUi(() -> { if (askCard != null) askCard.dismiss(); });
+            return false;
+        }
+    }
+
+    /** What the user does once in Termux before it takes commands from this app. */
+    private void showTermuxSetup() {
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("One step in Termux")
+                .setMessage("Termux takes commands from other apps only after you allow it there. Open Termux, paste this line and press Enter:\n\n"
+                        + TermuxCommands.SETUP + "\n\nEach command waits for your Run in the chat, unless you choose Always allow. Works with Qwen4.")
+                .setNegativeButton("Close", null)
+                .setNeutralButton("Open Termux", (d, w) -> TermuxCommands.open(this))
+                .setPositiveButton("Copy the line", (d, w) -> {
+                    getSystemService(android.content.ClipboardManager.class)
+                            .setPrimaryClip(android.content.ClipData.newPlainText("Termux setup", TermuxCommands.SETUP));
+                    Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show();
+                })
+                .show();
     }
 
     private void finishPhoneTurn(AssistantBubble reply, int turn) {
@@ -5286,6 +5409,21 @@ public final class ChatActivity extends Activity implements FaceStage {
                 OutlookTools.usable(this) ? "On" : BridgeAccess.open(this) || Outlook.connected(this) ? "Off" : "Premium", Color.WHITE, true);
         outlookRow.setOnClickListener(v -> showOutlook(outlookRow));
 
+        final android.widget.Switch pagesBox = addSettingsSwitchRow(capCard, "Read web pages",
+                "The model opens a public web page and reads its text. Goes online; needs Phone tools on", WebPage.enabled(this), true);
+        // GitHub builds with Termux on the phone.
+        final android.widget.Switch termuxBox = TermuxCommands.offered(this) ? addSettingsSwitchRow(capCard, "Termux commands",
+                "Qwen4 can run bash commands in Termux and asks you first. Needs Phone tools on",
+                TermuxCommands.enabled(this), true) : null;
+        if (termuxBox != null) {
+            LinearLayout termuxRow = addSettingsActionRow(capCard, "Termux commands: setup",
+                    TermuxCommands.permitted(this) ? "One line to paste in Termux" : "Android has not allowed it yet", null, Color.WHITE, true);
+            termuxRow.setOnClickListener(v -> showTermuxSetup());
+        }
+        final android.widget.Switch alwaysBox = addSettingsSwitchRow(capCard, "Always allow (don't ask)",
+                "Commands and web pages run without a card. A web page could then trick the model into a harmful command",
+                TermuxCommands.always(this), true);
+
         // Web search with the user's own key, from Brave or Tavily; with both saved, the user picks one.
         capCard.addView(settingsDivider());
         final boolean hadWebKey = WebSearch.key(this) != null;
@@ -5776,6 +5914,17 @@ public final class ChatActivity extends Activity implements FaceStage {
             else if (bothWebKeys) WebSearch.choose(this, webBrave.isChecked() ? WebSearch.BRAVE : WebSearch.TAVILY);
             // The model's tool list names web_search only while a key is saved.
             chatChanged |= hadWebKey != (WebSearch.key(this) != null) && toolsBox.isChecked();
+            chatChanged |= pagesBox.isChecked() != WebPage.enabled(this)
+                    || termuxBox != null && termuxBox.isChecked() != TermuxCommands.enabled(this);
+            WebPage.setEnabled(this, pagesBox.isChecked());
+            TermuxCommands.setAlways(this, alwaysBox.isChecked());
+            if (termuxBox != null && termuxBox.isChecked() != TermuxCommands.enabled(this)) {
+                TermuxCommands.setEnabled(this, termuxBox.isChecked());
+                if (termuxBox.isChecked()) {
+                    showTermuxSetup();
+                    if (!TermuxCommands.permitted(this)) requestPermissions(new String[]{TermuxCommands.PERMISSION}, TERMUX_REQUEST);
+                }
+            }
             boolean cacheChanged = cacheMb != prev.getInt("expert_cache_mb", 0);
             getPreferences(0).edit()
                     .putString("system_text", system.getText().toString())
@@ -5906,11 +6055,14 @@ public final class ChatActivity extends Activity implements FaceStage {
             voice.permissionResult(results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
         }
         PairingSheet.onPermissionResult(code, results);
+        if (code == TERMUX_REQUEST && !TermuxCommands.permitted(this))
+            Toast.makeText(this, "Not allowed: Android Settings > Apps > LocalFrontier > Permissions can change it", Toast.LENGTH_LONG).show();
     }
 
     @Override
     public void onDestroy() {
         destroyed = true;
+        if (askCard != null) askCard.dismiss();
         PhoneControl.attach(null);
         stage.destroy();
         uiHandler.removeCallbacks(elapsedTicker);

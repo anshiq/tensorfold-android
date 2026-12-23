@@ -134,6 +134,11 @@ No server and no cloud calls: the language models, speech recognition and spoken
 - **On-device tools (`AgentTools`):** the model can set a timer or an alarm, add a calendar event, write a text
   message, and save or search notes. Each action opens in the phone's own app for you to confirm; notes stay on the
   phone.
+- **Web pages (`WebPage`):** with **Read web pages** on in Settings (off by default), the model can open a public https page
+  and read its text. An address that neither you nor a tool result wrote is shown to you first.
+- **Termux commands (`TermuxCommands`, GitHub build):** with **Termux commands** on (off by default) and
+  `allow-external-apps=true` in Termux, Qwen4 can run a bash command there. It asks you first unless you choose **Always allow**,
+  which also covers web pages; each command shows in the chat and ends after 60 seconds at most. The network API never offers it.
 
 ---
 
@@ -234,8 +239,8 @@ it the app still builds and Fast mode reads prompts on the GPU.
 export ANDROID_HOME=...          # Android SDK
 export ANDROID_NDK_HOME=...      # NDK 27.2
 export ZIG=...                   # Zig 0.17.0
-git clone -b android-0.6 https://github.com/ThinkOffApp/TensorFold ../TensorFold
-git -C ../TensorFold checkout a9e3f7a7b8357f000118165fce48bf8b7e7d6bed   # the commit in engine-pin.json
+git clone -b android-upstream-main https://github.com/anshiq/TensorFold ../TensorFold
+git -C ../TensorFold checkout 981f971fdb2de9c4484774235199d88410c3e447   # the commit in engine-pin.json
 export TENSORFOLD_ENGINE_DIR=$PWD/../TensorFold
 sh scripts/build-native.sh       # writes app/src/main/jniLibs/arm64-v8a/
 # optional, Fast mode on the NPU: needs the Hexagon SDK and Docker (the SDK tools run in a linux/amd64

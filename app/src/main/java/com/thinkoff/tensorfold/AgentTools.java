@@ -242,7 +242,7 @@ final class AgentTools {
             "set_timer", "set_alarm", "add_event", "send_message", "save_note", "search_notes", "web_search", "market_quote",
             "where_am_i", "gmail_search", "gmail_read", "calendar_events", "calendar_read", "drive_search", "drive_read",
             "outlook_search", "outlook_read", "outlook_calendar", "slack_search", "slack_read", "slack_send", "open_app",
-            "open_url",
+            "open_url", "read_page",
             "read_screen", "tap_visual", "long_press"));
 
     private static final Pattern INNER = Pattern.compile("^\\s*<?function=([A-Za-z_]+)>");
@@ -433,6 +433,8 @@ final class AgentTools {
                     return Result.refused("Outlook is not connected. Connect it in Settings first");
                 // Waits for the sensors, so it runs off the main thread too (ChatActivity, FaceToFaceClient).
                 case "where_am_i": return Result.refused("the sensors are not available right now");
+                case TermuxCore.TOOL: return Result.refused("no command can run now (Termux commands are off, or this question had its last one)");
+                case WebPageCore.TOOL: return Result.refused("no page can be opened now (Read web pages is off, or this question had its last one)");
                 // The model reads this and calls again by the right name (ChatActivity: twice at most).
                 default: return new Result("Not done: there is no tool " + c.name + ". Call one of your tools by its own "
                         + "name, in the form <function=NAME>.", "⚠️ Not done: the model asked for a tool that does not exist (" + c.name + ")", true);
