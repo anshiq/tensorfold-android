@@ -156,10 +156,12 @@ final class DraftHeadBuilder {
                 }
             }
         }
-        if (part.length() != expectedSize()) {
+        // The header holds the source's name, so the exact size depends on it (expectedSize() is for one name).
+        long want = 8L + hdr.length + pad + off;
+        if (part.length() != want) {
             long got = part.length();
             part.delete();
-            throw new IOException("Draft head came out " + got + " bytes, expected " + expectedSize());
+            throw new IOException("Draft head came out " + got + " bytes, expected " + want);
         }
         if (out.exists()) out.delete();
         if (!part.renameTo(out)) throw new IOException("Could not finalize " + FILE_NAME);

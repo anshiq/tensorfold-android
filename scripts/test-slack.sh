@@ -16,3 +16,6 @@ if [ ! -f "$jar" ]; then
 fi
 "${JAVA_HOME:+$JAVA_HOME/bin/}javac" -encoding UTF-8 -cp "$jar" -d "$tmp" app/src/main/java/com/thinkoff/tensorfold/SlackCore.java tests/SlackCoreTest.java
 "${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "$tmp:$jar" com.thinkoff.tensorfold.SlackCoreTest
+# The draft head builder needs org.json too.
+"${JAVA_HOME:+$JAVA_HOME/bin/}javac" -encoding UTF-8 -cp "$jar" -d "$tmp" app/src/main/java/com/thinkoff/tensorfold/DraftHeadBuilder.java tests/DraftHeadBuilderTest.java
+"${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "$tmp:$jar" com.thinkoff.tensorfold.DraftHeadBuilderTest
