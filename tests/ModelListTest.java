@@ -99,6 +99,14 @@ public final class ModelListTest {
         boolean hasLicense = false;
         for (ModelDownloader.ManifestFile f : lm.files) if (f.path.equals("LICENSE")) hasLicense = true;
         check(hasLicense, "LFM3-1.7B downloads its LICENSE");
+        String nan = new String(Files.readAllBytes(Paths.get("app/src/main/assets/nanbeige4.3-3b.manifest.json")), StandardCharsets.UTF_8);
+        check(ModelList.usable(ModelList.parse(list(1, entry("nanbeige4.3-3b", ModelSpec.NANBEIGE_3B.id, "0.5.0", nan))), "0.5.0",
+                new HashSet<>(Arrays.asList("nanbeige4.3-3b"))).size() == 1, "Nanbeige4.3-3B passes the list's checks");
+        ModelDownloader.Manifest nm = ModelDownloader.parseManifest(nan);
+        check(nm.repo.equals("Nanbeige/Nanbeige4.3-3B") && nm.revision.equals("2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12"), "Nanbeige4.3-3B pinned");
+        check(nm.totalBytes == 8358105306L && nm.files.size() == 9 && nm.licenseName.equals("Apache License 2.0"), "Nanbeige4.3-3B files");
+        check(ModelSpec.byId("nanbeige4.3-3b") == ModelSpec.NANBEIGE_3B && ModelSpec.NANBEIGE_3B.engineReady
+                && !ModelSpec.NANBEIGE_3B.isQwen4(), "Nanbeige4.3-3B spec");
         check(ModelSpec.byId("minicpm5-2b") == ModelSpec.MINICPM5_2B && ModelSpec.MINICPM5_2B.engineReady
                 && ModelSpec.LFM3_1_7B.engineReady && !ModelSpec.INKLING2_EXL3.engineReady, "specs");
 

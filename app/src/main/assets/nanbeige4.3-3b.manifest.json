@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "family": "nanbeige4.3-3b",
+  "name": "Nanbeige4.3-3B",
+  "folder": "Nanbeige4.3-3B",
+  "repo": "Nanbeige/Nanbeige4.3-3B",
+  "revision": "2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12",
+  "revisionSource": "Hugging Face API, main at 23 Dec 2026",
+  "license": {
+    "id": "apache-2.0",
+    "name": "Apache License 2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0"
+  },
+  "attribution": [
+    "Nanbeige4.3-3B is a model by Nanbeige LLM Lab, BOSS Zhipin (huggingface.co/Nanbeige/Nanbeige4.3-3B).",
+    "The app quantizes its BF16 weights to 8 bits on the phone when it loads them."
+  ],
+  "totalBytes": 8358105306,
+  "files": [
+    {
+      "path": "config.json",
+      "size": 1063,
+      "sha256": "350d5eb349adc6b8c55d9cea729680357742bca0f272436e69d13fa6d7c5393d"
+    },
+    {
+      "path": "generation_config.json",
+      "size": 187,
+      "sha256": "68c690ce23efb6caae30c006ff3c1efd826297ff1df4338c04f7ac6f685d8746"
+    },
+    {
+      "path": "tokenizer.json",
+      "size": 18450979,
+      "sha256": "1d858a0fc007f22af6ae18bfa1ae52d30e398aa9cd1ea06e7777176869346a3f"
+    },
+    {
+      "path": "tokenizer_config.json",
+      "size": 11033,
+      "sha256": "91f4aec9f1fafb9924659bc3d843130bd3b092418327f31a998156aa07aa44b7"
+    },
+    {
+      "path": "special_tokens_map.json",
+      "size": 623,
+      "sha256": "b718fce2b7a8940ffeddc1e67f3b092cc0d13ac885c63a021528786f8c4cf6c0"
+    },
+    {
+      "path": "added_tokens.json",
+      "size": 174,
+      "sha256": "9e3b127a27647df2c353cc1e5500826f7cdbe8bd15a458e368bba8422e9719cf"
+    },
+    {
+      "path": "model.safetensors.index.json",
+      "size": 16519,
+      "sha256": "736e328f9f487891967582308f0f3fa79e9115447dbead79e0d9342ee630486c"
+    },
+    {
+      "path": "model-00001-of-00002.safetensors",
+      "size": 4998795368,
+      "sha256": "77c7bb12fccd97c6a8df862029a2433519b4d183222450f8f0627dcd7420fe5f"
+    },
+    {
+      "path": "model-00002-of-00002.safetensors",
+      "size": 3340829360,
+      "sha256": "eb7d0fdba95d4491c6da9473099b5143964d398a0c68510def3ac0c3027b2405"
+    }
+  ],
+  "copies": [],
+  "notes": [
+    "The weights files' sizes and SHA-256 are Hugging Face's LFS metadata for this revision; the small files were downloaded at this revision and their SHA-256 computed from them (23 Dec 2026).",
+    "The chat template is inside tokenizer_config.json; this repository has no chat_template.jinja.",
+    "Left out: README.md, .gitattributes, report.pdf, the figures, tokenizer.model and the Python files, which the engine does not read."
+  ]
+}

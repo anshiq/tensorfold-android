@@ -70,6 +70,14 @@ final class ModelSpec {
             "The smallest download. For short questions and quick drafts.");
 
     /**
+     * Nanbeige4.3-3B (Nanbeige LLM Lab, Apache 2.0): dense, BF16 (8.4 GB), Llama layers that every token runs through
+     * twice. Every weight is on the GPU in 8 bits (about 3.9 GB), so it needs more free memory than the two above.
+     */
+    static final ModelSpec NANBEIGE_3B = new ModelSpec("nanbeige4.3-3b", "Nanbeige4.3-3B",
+            "3B dense, run twice · 8-bit on the phone", "nanbeige4.3-3b", "nanbeige4.3-3b.manifest.json", true,
+            "Reasons better than the other small ones and answers faster than Qwen4. Needs about 5 GB of free memory.");
+
+    /**
      * MiniCPM5-15B-A2.5B (OpenBMB, Apache 2.0): a mixture of experts, 160 a layer with 16 in use, its experts in NVFP4
      * (10.5 GB). Experts are read from storage into a cache like Qwen4's; the other weights are kept in 8 bits.
      */
@@ -80,7 +88,7 @@ final class ModelSpec {
     private static final boolean MINICPM5_15B_PUBLISHED = true;
 
     private static final List<ModelSpec> ALL = Collections.unmodifiableList(
-            Arrays.asList(LFM3_1_7B, MINICPM5_2B, MINICPM5_15B, INKLING2_EXL3, QWEN4, QWEN4_ADDED));
+            Arrays.asList(LFM3_1_7B, MINICPM5_2B, NANBEIGE_3B, MINICPM5_15B, INKLING2_EXL3, QWEN4, QWEN4_ADDED));
 
     /** Runs on the Qwen4 engine, with its modes, packed experts and draft head. */
     boolean isQwen4() {

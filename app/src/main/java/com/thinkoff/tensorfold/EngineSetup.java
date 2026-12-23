@@ -121,6 +121,15 @@ final class EngineSetup {
         return android.os.Build.VERSION.SDK_INT >= 31 && "SM8850".equals(android.os.Build.SOC_MODEL);
     }
 
+    /**
+     * Prompt tokens read together on the GPU, on the chips it was measured on; 0 reads them two at a time. S24 Ultra
+     * (SM8650, Adreno 750), engine 981f971fd, exact mode, 2000 MB expert cache, 23 Dec 2026: 172 tokens in 38.2 s
+     * against 78.8 s, and 984 tokens in 180 s with 256 together and 195 s with 512; the same tokens and logits.
+     */
+    static int gpuPromptBatch() {
+        return android.os.Build.VERSION.SDK_INT >= 31 && "SM8650".equals(android.os.Build.SOC_MODEL) ? 256 : 0;
+    }
+
     private static int automaticCache = -1;
 
     /** Once per run: a changed value makes the engine load again. 0 leaves it to the engine (16 GB phones). */
@@ -155,7 +164,7 @@ final class EngineSetup {
             // 551-token prompt, three alternating pairs on 13 Dec 2026: 100.86, 99.42, 99.67 tok/s against 77.66,
             // 78.68, 76.24 with 512-token chunks on c9848cccc, the same 32 answer tokens; peak memory 5.69 to 5.81 GB
             // against 5.54 to 5.72 GB. Not measured on the Fold8.
-            Os.setenv("TF_VK_PREFILL_CHUNK", npu ? "1024" : "0", true);
+            Os.setenv("TF_VK_PREFILL_CHUNK", npu ? "1024" : String.valueOf(gpuPromptBatch()), true);
             Os.setenv("TF_VK_PREFILL_MOE_MB", fastMode ? "1" : "0", true);
             // The other batched prompt kernels (attention, GDN, HC) with the ping-pong overlap, Fast mode only. With
             // them and the NPU the S26 Ultra's bench read the 551-token prompt at 56.26 and 59.19 tok/s, the same 32

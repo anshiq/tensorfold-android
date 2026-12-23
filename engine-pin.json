@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/anshiq/TensorFold",
-  "branch": "android-upstream-main",
-  "commit": "981f971fdb2de9c4484774235199d88410c3e447",
+  "branch": "anshiq-main",
+  "commit": "46ade2b931c7ad816d48e0770506587346df2928",
   "zig_version": "0.17.0",
   "ndk_version": "27.2",
   "library": "libtensorfold_vulkan.so (vulkan_m1/build_android_lib.sh)",
@@ -12,6 +12,6 @@
     "tf_chat_stop"
   ],
   "npu_library": "libhmx_prefill_skel.so (vulkan_m1/hmx/build_skel.sh: MIT kernels adapted from llama.cpp ggml-hexagon, no Qualcomm SDK source compiled in; built with Hexagon SDK 6.7 tools, v81)",
-  "library_sha256": "b92ef530d1af5e128a5b6a11af46deb4b402b61fe148e9743ab768431dfe5056",
-  "note": "One library, five models: Qwen4 (engine and shaders of 0.5), MiniCPM5-2B and LFM3-1.7B in 8 bits (vk_dense.zig), MiniCPM5-15B-A2.5B with NVFP4 experts (vk_minicpm5.zig) and Inkling 2 Mini in EXL3 (vk_inkling2.zig)."
+  "library_sha256": "d115e4c2080c841e9b47d5a084eda7fc03b6213fe6d27837c447c2c452de9ca7",
+  "note": "One library, six models: Qwen4 (engine and shaders of 0.5), MiniCPM5-2B, LFM3-1.7B and Nanbeige4.3-3B in 8 bits (vk_dense.zig), MiniCPM5-15B-A2.5B with NVFP4 experts (vk_minicpm5.zig) and Inkling 2 Mini in EXL3 (vk_inkling2.zig)."
 }
